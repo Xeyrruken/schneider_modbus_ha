@@ -46,10 +46,56 @@ Replaces a hand-maintained `modbus:` + `template:` YAML setup.
 
 ## Install
 
-### HACS (recommended)
+Pick the method that matches your Home Assistant version (**Settings →
+About**):
 
-This integration isn't in the HACS default store, so add it as a **custom
-repository** first. You only need to do this once.
+| Home Assistant version | How to install |
+| --- | --- |
+| **2026.11 or newer** | [Marketplace](#marketplace-home-assistant-202611-and-newer) (built in) |
+| **2026.9 – 2026.10** | [HACS](#hacs-home-assistant-20269--202610) |
+| Any supported version | [Manual](#manual) |
+
+This integration isn't in the default catalog, so with either the Marketplace
+or HACS you first add it as a **custom repository**. You only need to do that
+once; after that it updates like any other integration.
+
+### Marketplace (Home Assistant 2026.11 and newer)
+
+Starting with Home Assistant 2026.11, HACS is built into Home Assistant as the
+**Marketplace**. There's nothing extra to install. If you used HACS before,
+your installed integrations and custom repositories were moved over
+automatically when you updated.
+
+1. Go to **Settings → Marketplace** (administrators only).
+2. In the upper-right corner, select **Add from link**.
+3. Under **GitHub link**, enter `Xeyrruken/schneider_modbus_ha` (or the full
+   URL `https://github.com/Xeyrruken/schneider_modbus_ha`), then select
+   **Add**. If you're asked for a **Type**, choose the integration type and
+   select **Add** again.
+   - Adding a custom repository needs a **GitHub connection**. If you haven't
+     connected one yet, the Marketplace asks you to sign in with a short code
+     the first time.
+4. Open **Schneider Conext / Insight Home** in the Marketplace, select
+   **Install**, check the version, and select **Install** again.
+5. If Home Assistant can load it straight away, the setup page opens. If not,
+   a repair under **Settings → System → Repairs** offers to restart Home
+   Assistant for you.
+6. Continue with [Set up](#set-up) below.
+
+**Alpha / pre-release versions.** The Marketplace only offers stable releases
+by default. To get pre-releases of this integration (versions ending in
+`-alpha`), go to **Settings → Devices & services → Marketplace**, open the
+**Schneider Conext / Insight Home** device page, enable the **Pre-release**
+entity (it's disabled by default), and then turn its switch on.
+
+**Updates** appear under **Settings → Updates**, next to Home Assistant's own
+updates. Custom repositories are checked about every 48 hours. Installing an
+update needs a restart, and a repair reminds you.
+
+### HACS (Home Assistant 2026.9 – 2026.10)
+
+Still on 2026.9 or 2026.10? Keep using [HACS](https://hacs.xyz/docs/use/).
+(HACS can't be installed on 2026.11 or newer; use the Marketplace there.)
 
 1. Make sure [HACS](https://hacs.xyz/docs/use/) is installed.
 2. In Home Assistant, open **HACS** from the sidebar.
@@ -60,10 +106,9 @@ repository** first. You only need to do this once.
 
    Then click **Add** and close the dialog.
 5. Search HACS for **Schneider Conext / Insight Home** and open it.
-6. Click **Download**. Releases are currently **alpha (pre-release)** versions,
-   which HACS hides by default, so in the download dialog turn on **Show beta
-   versions** and pick the newest version (e.g. `v0.0.4-alpha`). Then click
-   **Download**.
+6. Click **Download**. If only alpha (pre-release) versions are available, turn
+   on **Show beta versions** in the download dialog and pick the newest one.
+   Then click **Download**.
 7. **Restart Home Assistant** (**Settings → System → ⋮ → Restart Home
    Assistant**).
 8. Continue with [Set up](#set-up) below.
