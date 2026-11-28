@@ -85,6 +85,8 @@ class SchneiderSensor(CoordinatorEntity[SchneiderCoordinator], SensorEntity):
         )
         if reg.device_serial:
             device_info["serial_number"] = reg.device_serial
+        if reg.device_model_id:
+            device_info["model_id"] = reg.device_model_id
         # HA 2026.9: link sub-devices to the gateway by registry id
         # (`via_device` identifier tuples are no longer accepted).
         if reg.device_instance != GATEWAY_INSTANCE and gateway_device_id:

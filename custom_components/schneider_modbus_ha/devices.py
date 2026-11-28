@@ -8,6 +8,7 @@ serial from the common block, and apply the matching register template.
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 
 from .registers import (
@@ -50,9 +51,9 @@ class DeviceType:
 DEVICE_TYPES: list[DeviceType] = [
     DeviceType("gateway", "Conext Gateway", "Conext Gateway", 1, 9,
                StrSpec(0, "input", 8), StrSpec(43, "input", 8), GATEWAY_REGS),
-    DeviceType("xw", "XW Inverter", "Conext XW+", 10, 29,
+    DeviceType("xw", "XW Inverter", "Conext XW", 10, 29,
                StrSpec(0, "holding", 8), StrSpec(43, "input", 10), XW_REGS),
-    DeviceType("mppt", "MPPT 60 Charge Controller", "Conext MPPT 60 150",
+    DeviceType("mppt", "MPPT 60 Charge Controller", "Conext MPPT",
                30, 49, StrSpec(0, "input", 8), StrSpec(43, "input", 10),
                MPPT_REGS),
     DeviceType("scp", "System Control Panel", "Conext SCP", 70, 89,
@@ -67,6 +68,24 @@ DEVICE_TYPES: list[DeviceType] = [
 DEVICE_TYPES_BY_KEY: dict[str, DeviceType] = {d.key: d for d in DEVICE_TYPES}
 
 GATEWAY_INSTANCE = "gateway"  # the gateway is always the bus master at slave 1
+
+# The gateway reports up to five battery banks. Each bank's block starts with
+# its voltage (uint32, mV); an unused bank reads all zeros.
+# Every device except the gateway reports its part number ("FGA Number",
+# str20) here; see models.py.
+PART_NUMBER_ADDRESS = 10
+PART_NUMBER_LENGTH = 10
+
+BATTERY_BANKS = 5
+BATTERY_BANK_VOLTAGE_BASE = 512
+BATTERY_BANK_STRIDE = 14
+_BATTERY_BANK_KEY = re.compile(r"^gw_batt_bank(\d)_")
+
+
+def battery_bank(key: str) -> int | None:
+    """Return the battery bank a gateway sensor key belongs to, if any."""
+    match = _BATTERY_BANK_KEY.match(key)
+    return int(match.group(1)) if match else None
 
 
 def infer_type(slave: int) -> str | None:
@@ -101,6 +120,7 @@ class RegSensor:
     to_fahrenheit: bool
     enabled_default: bool
     fast: bool          # True → belongs to the live (fast) polling group
+    device_model_id: str | None = None  # part number read from the device
 
     @property
     def count(self) -> int:

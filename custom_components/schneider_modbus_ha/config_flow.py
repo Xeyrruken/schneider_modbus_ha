@@ -267,9 +267,17 @@ class SchneiderOptionsFlow(OptionsFlow):
         # Build the candidate list for the live-sensor picker.
         # All sensors are eligible except energy counters (total_increasing),
         # which only accumulate slowly and gain nothing from fast polling.
-        all_sensors = build_sensors(
-            self.config_entry.data.get(CONF_DEVICES, LEGACY_DEVICES)
-        )
+        # Prefer the sensors the running entry actually created (e.g. only the
+        # battery banks it detected); fall back to the full list if not loaded.
+        entry_data = self.hass.data.get(DOMAIN, {}).get(self.config_entry.entry_id)
+        if entry_data:
+            all_sensors = [
+                s for coord in entry_data["coordinators"] for s in coord.sensors
+            ]
+        else:
+            all_sensors = build_sensors(
+                self.config_entry.data.get(CONF_DEVICES, LEGACY_DEVICES)
+            )
 
         # Sort by device-type order then sensor name so the dropdown is
         # grouped naturally (Gateway → XW → MPPT → SCP → …).

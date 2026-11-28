@@ -35,8 +35,15 @@ from .const import (
     MAX_BLOCK_GAP,
     MAX_BLOCK_REGISTERS,
 )
-from .decode import decode
-from .devices import RegSensor
+from .decode import decode, decode_string
+from .devices import (
+    BATTERY_BANK_STRIDE,
+    BATTERY_BANK_VOLTAGE_BASE,
+    BATTERY_BANKS,
+    PART_NUMBER_ADDRESS,
+    PART_NUMBER_LENGTH,
+    RegSensor,
+)
 
 if TYPE_CHECKING:
     from modbus_connection import ModbusUnit
@@ -147,6 +154,38 @@ class SchneiderConnection:
         # HA releases the shared units/connection when the entry unloads; we
         # only drop our references.
         self._units.clear()
+
+    async def read_part_number(self, slave: int) -> str | None:
+        """Return a device's part number, or None if it doesn't report one.
+
+        A transport failure propagates (the entry is not ready yet).
+        """
+        try:
+            words = await self._unit(slave).read_input_registers(
+                PART_NUMBER_ADDRESS, PART_NUMBER_LENGTH
+            )
+        except ModbusExceptionError:
+            return None  # not served, or the device is off the bus right now
+        return decode_string(words) or None
+
+    async def detect_battery_banks(self, slave: int) -> set[int]:
+        """Return the gateway's battery banks that report a voltage.
+
+        Bank 1 is always included so existing entities and history survive a
+        gateway that momentarily reports no voltage. A transport failure
+        propagates (the entry is not ready yet).
+        """
+        unit = self._unit(slave)
+        banks = {1}
+        for bank in range(2, BATTERY_BANKS + 1):
+            address = BATTERY_BANK_VOLTAGE_BASE + BATTERY_BANK_STRIDE * (bank - 1)
+            try:
+                words = await unit.read_input_registers(address, 2)
+            except ModbusExceptionError:
+                continue  # not served by this gateway
+            if decode(words, "uint32", self.word_order) > 0:
+                banks.add(bank)
+        return banks
 
     async def read_blocks(
         self, blocks: list[_Block]

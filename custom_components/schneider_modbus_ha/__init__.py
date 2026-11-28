@@ -3,11 +3,15 @@
 from __future__ import annotations
 
 import logging
+from dataclasses import replace
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import ConfigEntryNotReady
 from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import entity_registry as er
+from modbus_connection import ModbusError
 
 from .const import (
     CONF_DEVICE_UID,
@@ -20,7 +24,14 @@ from .const import (
     DOMAIN,
 )
 from .coordinator import SchneiderConnection, SchneiderCoordinator
-from .devices import GATEWAY_INSTANCE, LEGACY_DEVICES, RegSensor, build_sensors
+from .devices import (
+    GATEWAY_INSTANCE,
+    LEGACY_DEVICES,
+    RegSensor,
+    battery_bank,
+    build_sensors,
+)
+from .models import model_for_part
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -53,6 +64,46 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         )
         gateway_device_id = gw_device.id
 
+    # Holds one shared Modbus unit per slave from HA's modbus integration.
+    connection = SchneiderConnection(hass, entry)
+
+    # Only create sensors for the battery banks the gateway actually reports.
+    # Detection runs on every start, so a newly added bank appears after a
+    # restart, and entities of a bank that is gone are removed.
+    if gw is not None:
+        try:
+            banks = await connection.detect_battery_banks(gw.slave)
+        except ModbusError as err:
+            raise ConfigEntryNotReady(
+                f"Could not read battery banks from the gateway: {err}"
+            ) from err
+        _LOGGER.debug("Battery banks detected: %s", sorted(banks))
+        all_sensors = [
+            s for s in all_sensors
+            if (bank := battery_bank(s.key)) is None or bank in banks
+        ]
+        _remove_stale_bank_entities(hass, entry, device_uid, all_sensors)
+
+    # Show each device's real model (e.g. XW Pro vs XW+) from the part number
+    # it reports, instead of the generic per-type label. The gateway has none.
+    parts: dict[int, str | None] = {}
+    try:
+        for slave in sorted(
+            {s.slave for s in all_sensors if s.device_instance != GATEWAY_INSTANCE}
+        ):
+            parts[slave] = await connection.read_part_number(slave)
+    except ModbusError as err:
+        raise ConfigEntryNotReady(
+            f"Could not read device part numbers from the gateway: {err}"
+        ) from err
+    _LOGGER.debug("Device part numbers: %s", parts)
+    all_sensors = [
+        replace(s, device_model=model_for_part(part), device_model_id=part)
+        if (part := parts.get(s.slave))
+        else s
+        for s in all_sensors
+    ]
+
     # Split into fast (live) and slow (background) groups.
     # If the user has chosen a custom set via the options flow, honour it;
     # otherwise fall back to the per-template fast=True defaults.
@@ -68,9 +119,6 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     # Read polling intervals from options (user can tune in the options flow).
     live_interval: int = entry.options.get(CONF_LIVE_INTERVAL, DEFAULT_LIVE_INTERVAL)
     main_interval: int = entry.options.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL)
-
-    # Holds one shared Modbus unit per slave from HA's modbus integration.
-    connection = SchneiderConnection(hass, entry)
 
     coordinators: list[SchneiderCoordinator] = []
 
@@ -116,6 +164,26 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             await coord.async_shutdown()
         await entry_data["connection"].close()
     return unloaded
+
+
+def _remove_stale_bank_entities(
+    hass: HomeAssistant,
+    entry: ConfigEntry,
+    device_uid: str,
+    sensors: list[RegSensor],
+) -> None:
+    """Drop registry entries for battery-bank sensors that are no longer made."""
+    registry = er.async_get(hass)
+    current = {f"{device_uid}_{s.key}" for s in sensors}
+    prefix = f"{device_uid}_"
+    for entity in er.async_entries_for_config_entry(registry, entry.entry_id):
+        unique_id = entity.unique_id
+        if (
+            unique_id not in current
+            and unique_id.startswith(prefix)
+            and battery_bank(unique_id[len(prefix):]) is not None
+        ):
+            registry.async_remove(entity.entity_id)
 
 
 async def _async_reload_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
