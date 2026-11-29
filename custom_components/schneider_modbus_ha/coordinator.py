@@ -29,9 +29,7 @@ from modbus_connection import ModbusError, ModbusExceptionError, ModbusTcpParams
 from .const import (
     CONF_HOST,
     CONF_PORT,
-    CONF_WORD_ORDER,
     DEFAULT_PORT,
-    DEFAULT_WORD_ORDER,
     MAX_BLOCK_GAP,
     MAX_BLOCK_REGISTERS,
 )
@@ -127,7 +125,6 @@ class SchneiderConnection:
     def __init__(self, hass: HomeAssistant, entry: ConfigEntry) -> None:
         self.hass = hass
         self.entry = entry
-        self.word_order = entry.options.get(CONF_WORD_ORDER, DEFAULT_WORD_ORDER)
         self._params = ModbusTcpParams(
             host=entry.data[CONF_HOST],
             port=entry.data.get(CONF_PORT, DEFAULT_PORT),
@@ -183,7 +180,7 @@ class SchneiderConnection:
                 words = await unit.read_input_registers(address, 2)
             except ModbusExceptionError:
                 continue  # not served by this gateway
-            if decode(words, "uint32", self.word_order) > 0:
+            if decode(words, "uint32") > 0:
                 banks.add(bank)
         return banks
 
@@ -302,7 +299,6 @@ class SchneiderCoordinator(DataUpdateCoordinator[dict[str, object]]):
         sensors: list[RegSensor],
         cache: dict[tuple[int, str], dict[int, int]],
     ) -> dict[str, object]:
-        word_order = self._conn.word_order
         data: dict[str, object] = {}
         for reg in sensors:
             reg_map = cache.get((reg.slave, reg.input_type), {})
@@ -310,7 +306,7 @@ class SchneiderCoordinator(DataUpdateCoordinator[dict[str, object]]):
             if any(w is None for w in words):
                 data[reg.key] = None
                 continue
-            value: object = decode(words, reg.data_type, word_order)
+            value: object = decode(words, reg.data_type)
 
             if reg.value_map is not None:
                 data[reg.key] = reg.value_map.get(int(value), "N/A")

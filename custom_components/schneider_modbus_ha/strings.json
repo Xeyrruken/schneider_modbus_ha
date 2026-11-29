@@ -58,15 +58,158 @@
         "title": "Schneider Insight options",
         "data": {
           "scan_interval": "Main polling interval",
-          "live_scan_interval": "Live polling interval",
-          "fast_keys": "Live sensors",
-          "word_order": "32-bit word order"
+          "live_scan_interval": "Live polling interval"
         },
         "data_description": {
           "scan_interval": "How often all other sensors are refreshed (5 – 60 s).",
-          "live_scan_interval": "How often the live sensor group is read (1 – 60 s). Keep this as high as possible — polling too fast can overload the gateway.",
-          "fast_keys": "These sensors are polled at the live interval above. Selecting too many will slow down every poll and may cause gateway timeouts.",
-          "word_order": "Controls how 32-bit register pairs are combined. Use 'little' only if power or voltage readings look wrong."
+          "live_scan_interval": "How often the live sensors are read (1 – 60 s). Polling faster than about once a second doesn't give fresher readings. If other systems also read your gateway, keep the live list short."
+        },
+        "description": "Currently **{live_count}** live sensors, about **{reads_per_second}** gateway reads per second. Live sensors update at the live polling interval; everything else updates at the main interval. Open a device below to choose its live sensors.",
+        "sections": {
+          "device_1": {
+            "name": "{device_1}",
+            "data": {
+              "fast_keys": "Live sensors"
+            }
+          },
+          "device_2": {
+            "name": "{device_2}",
+            "data": {
+              "fast_keys": "Live sensors"
+            }
+          },
+          "device_3": {
+            "name": "{device_3}",
+            "data": {
+              "fast_keys": "Live sensors"
+            }
+          },
+          "device_4": {
+            "name": "{device_4}",
+            "data": {
+              "fast_keys": "Live sensors"
+            }
+          },
+          "device_5": {
+            "name": "{device_5}",
+            "data": {
+              "fast_keys": "Live sensors"
+            }
+          },
+          "device_6": {
+            "name": "{device_6}",
+            "data": {
+              "fast_keys": "Live sensors"
+            }
+          },
+          "device_7": {
+            "name": "{device_7}",
+            "data": {
+              "fast_keys": "Live sensors"
+            }
+          },
+          "device_8": {
+            "name": "{device_8}",
+            "data": {
+              "fast_keys": "Live sensors"
+            }
+          },
+          "device_9": {
+            "name": "{device_9}",
+            "data": {
+              "fast_keys": "Live sensors"
+            }
+          },
+          "device_10": {
+            "name": "{device_10}",
+            "data": {
+              "fast_keys": "Live sensors"
+            }
+          },
+          "device_11": {
+            "name": "{device_11}",
+            "data": {
+              "fast_keys": "Live sensors"
+            }
+          },
+          "device_12": {
+            "name": "{device_12}",
+            "data": {
+              "fast_keys": "Live sensors"
+            }
+          },
+          "device_13": {
+            "name": "{device_13}",
+            "data": {
+              "fast_keys": "Live sensors"
+            }
+          },
+          "device_14": {
+            "name": "{device_14}",
+            "data": {
+              "fast_keys": "Live sensors"
+            }
+          },
+          "device_15": {
+            "name": "{device_15}",
+            "data": {
+              "fast_keys": "Live sensors"
+            }
+          },
+          "device_16": {
+            "name": "{device_16}",
+            "data": {
+              "fast_keys": "Live sensors"
+            }
+          },
+          "device_17": {
+            "name": "{device_17}",
+            "data": {
+              "fast_keys": "Live sensors"
+            }
+          },
+          "device_18": {
+            "name": "{device_18}",
+            "data": {
+              "fast_keys": "Live sensors"
+            }
+          },
+          "device_19": {
+            "name": "{device_19}",
+            "data": {
+              "fast_keys": "Live sensors"
+            }
+          },
+          "device_20": {
+            "name": "{device_20}",
+            "data": {
+              "fast_keys": "Live sensors"
+            }
+          },
+          "device_21": {
+            "name": "{device_21}",
+            "data": {
+              "fast_keys": "Live sensors"
+            }
+          },
+          "device_22": {
+            "name": "{device_22}",
+            "data": {
+              "fast_keys": "Live sensors"
+            }
+          },
+          "device_23": {
+            "name": "{device_23}",
+            "data": {
+              "fast_keys": "Live sensors"
+            }
+          },
+          "device_24": {
+            "name": "{device_24}",
+            "data": {
+              "fast_keys": "Live sensors"
+            }
+          }
         }
       }
     }

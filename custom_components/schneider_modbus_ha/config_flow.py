@@ -13,7 +13,9 @@ from homeassistant.config_entries import (
     OptionsFlow,
 )
 from homeassistant.core import callback
+from homeassistant.data_entry_flow import section
 from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.selector import (
     NumberSelector,
     NumberSelectorConfig,
@@ -32,21 +34,29 @@ from .const import (
     CONF_PORT,
     CONF_SCAN_CIDR,
     CONF_SCAN_INTERVAL,
-    CONF_WORD_ORDER,
     DEFAULT_LIVE_INTERVAL,
     DEFAULT_PORT,
     DEFAULT_SCAN_INTERVAL,
-    DEFAULT_WORD_ORDER,
     DOMAIN,
     SIGNATURE_ADDRESS,
     SIGNATURE_SLAVE,
-    WORD_ORDER_OPTIONS,
 )
 from homeassistant.components.modbus import async_get_temporary_unit
 from modbus_connection import ModbusError, ModbusTcpParams
 
-from .devices import DEVICE_TYPES, DEVICE_TYPES_BY_KEY, LEGACY_DEVICES, build_sensors
+from .coordinator import _plan_blocks
+from .devices import (
+    DEVICE_TYPES,
+    DEVICE_TYPES_BY_KEY,
+    GATEWAY_INSTANCE,
+    LEGACY_DEVICES,
+    RegSensor,
+    build_sensors,
+)
 from .discovery import detect_devices, scan_for_gateways
+
+# Live-sensor sections on the options screen: one numbered slot per device.
+_MAX_DEVICE_SECTIONS = 24
 
 # Friendly labels for the manual "add a device" type dropdown.
 _TYPE_LABELS = {d.key: d.name for d in DEVICE_TYPES}
@@ -256,17 +266,27 @@ class SchneiderConfigFlow(ConfigFlow, domain=DOMAIN):
 class SchneiderOptionsFlow(OptionsFlow):
     """Handle integration options."""
 
+    def _device_title(self, reg: RegSensor) -> str:
+        """Title a device's section with its name as shown on the Devices page.
+
+        A name the user gave the device in Home Assistant wins. Otherwise the
+        gateway is shown by its type, since its own name is "cb-<serial>".
+        """
+        uid = self.config_entry.data[CONF_DEVICE_UID]
+        device = dr.async_get(self.hass).async_get_device(
+            identifiers={(DOMAIN, f"{uid}_{reg.device_instance}")}
+        )
+        if device is not None and device.name_by_user:
+            return device.name_by_user
+        if reg.device_instance == GATEWAY_INSTANCE:
+            return DEVICE_TYPES_BY_KEY[GATEWAY_INSTANCE].name
+        return reg.device_label
+
     async def async_step_init(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        if user_input is not None:
-            return self.async_create_entry(title="", data=user_input)
-
         opts = self.config_entry.options
 
-        # Build the candidate list for the live-sensor picker.
-        # All sensors are eligible except energy counters (total_increasing),
-        # which only accumulate slowly and gain nothing from fast polling.
         # Prefer the sensors the running entry actually created (e.g. only the
         # battery banks it detected); fall back to the full list if not loaded.
         entry_data = self.hass.data.get(DOMAIN, {}).get(self.config_entry.entry_id)
@@ -279,32 +299,87 @@ class SchneiderOptionsFlow(OptionsFlow):
                 self.config_entry.data.get(CONF_DEVICES, LEGACY_DEVICES)
             )
 
-        # Sort by device-type order then sensor name so the dropdown is
-        # grouped naturally (Gateway → XW → MPPT → SCP → …).
-        _type_order = {d.key: i for i, d in enumerate(DEVICE_TYPES)}
-        candidates = sorted(
-            (s for s in all_sensors if s.state_class != "total_increasing"),
-            key=lambda s: (
-                _type_order.get(s.device_instance.split("_")[0], 99),
-                s.device_label,
-                s.name,
-            ),
-        )
-        live_options = [
-            {"value": s.key, "label": f"{s.device_label} — {s.name}"}
-            for s in candidates
+        # Live-sensor candidates: readings that change from moment to moment.
+        # Energy counters only accumulate slowly, and fault/warning flags are
+        # better left on the main interval.
+        candidates = [
+            s for s in all_sensors
+            if s.state_class != "total_increasing"
+            and "fault" not in s.key
+            and "warning" not in s.key
         ]
-        live_keys = {o["value"] for o in live_options}
+        candidate_keys = {s.key for s in candidates}
 
-        # Default selection: stored user choice, or the template fast=True set.
+        # Current selection: stored user choice, or the template fast=True set.
         stored_fast: list[str] | None = opts.get(CONF_FAST_KEYS)
         if stored_fast is not None:
-            default_fast = [k for k in stored_fast if k in live_keys]
+            current_fast = set(stored_fast)
         else:
-            default_fast = [s.key for s in candidates if s.fast]
+            current_fast = {s.key for s in candidates if s.fast}
+
+        # One collapsible section per device, in device-type then slave order.
+        # Section titles can't be dynamic translations, so each device takes a
+        # numbered slot ("device_1", …) whose title is filled from a placeholder.
+        _type_order = {d.key: i for i, d in enumerate(DEVICE_TYPES)}
+        by_device: dict[str, list[RegSensor]] = {}
+        for s in candidates:
+            by_device.setdefault(s.device_instance, []).append(s)
+        devices = sorted(
+            by_device.values(),
+            key=lambda ss: (
+                _type_order.get(ss[0].device_instance.split("_")[0], 99),
+                ss[0].slave,
+            ),
+        )[:_MAX_DEVICE_SECTIONS]
+
+        if user_input is not None:
+            # Flatten the per-device sections back into one fast_keys list,
+            # keeping any stored keys this screen doesn't show.
+            fast = sorted(current_fast - candidate_keys)
+            for slot in range(1, len(devices) + 1):
+                fast += user_input.pop(f"device_{slot}", {}).get(CONF_FAST_KEYS, [])
+            return self.async_create_entry(
+                title="", data={**user_input, CONF_FAST_KEYS: fast}
+            )
+
+        sections: dict = {}
+        device_names: dict[str, str] = {}
+        for slot, sensors in enumerate(devices, start=1):
+            sensors.sort(key=lambda s: s.name)
+            device_names[f"device_{slot}"] = self._device_title(sensors[0])
+            options = [{"value": s.key, "label": s.name} for s in sensors]
+            sections[vol.Required(f"device_{slot}")] = section(
+                vol.Schema(
+                    {
+                        vol.Optional(
+                            CONF_FAST_KEYS,
+                            default=[s.key for s in sensors if s.key in current_fast],
+                        ): SelectSelector(SelectSelectorConfig(
+                            options=options,
+                            multiple=True,
+                            mode=SelectSelectorMode.LIST,
+                        )),
+                    }
+                ),
+                {"collapsed": True},
+            )
+
+        # Rough Modbus load of the current live group, so users can see when
+        # they're asking too much of the gateway.
+        live_interval = opts.get(CONF_LIVE_INTERVAL, DEFAULT_LIVE_INTERVAL)
+        live_sensors = [s for s in all_sensors if s.key in current_fast]
+        reads = sum(
+            1 if len(block.runs) == 1 else len(block.runs)
+            for block in _plan_blocks(live_sensors)
+        )
 
         return self.async_show_form(
             step_id="init",
+            description_placeholders={
+                "live_count": str(len(live_sensors)),
+                "reads_per_second": f"{reads / live_interval:.1f}",
+                **device_names,
+            },
             data_schema=vol.Schema(
                 {
                     vol.Required(
@@ -321,18 +396,7 @@ class SchneiderOptionsFlow(OptionsFlow):
                         min=1, max=60, step=1, mode=NumberSelectorMode.BOX,
                         unit_of_measurement="s",
                     )),
-                    vol.Required(
-                        CONF_FAST_KEYS,
-                        default=default_fast,
-                    ): SelectSelector(SelectSelectorConfig(
-                        options=live_options,
-                        multiple=True,
-                        mode=SelectSelectorMode.DROPDOWN,
-                    )),
-                    vol.Required(
-                        CONF_WORD_ORDER,
-                        default=opts.get(CONF_WORD_ORDER, DEFAULT_WORD_ORDER),
-                    ): vol.In(WORD_ORDER_OPTIONS),
+                    **sections,
                 }
             ),
         )

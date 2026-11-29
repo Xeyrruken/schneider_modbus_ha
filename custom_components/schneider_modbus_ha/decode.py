@@ -8,18 +8,18 @@ unsigned integers or the Conext packed-ASCII strings.
 from __future__ import annotations
 
 
-def decode(words: list[int], data_type: str, word_order: str) -> int:
-    """Decode raw 16-bit words into a signed/unsigned integer."""
+def decode(words: list[int], data_type: str) -> int:
+    """Decode raw 16-bit words into a signed/unsigned integer.
+
+    Conext devices send 32-bit values high word first.
+    """
     if data_type == "uint16":
         return words[0]
     if data_type == "int16":
         v = words[0]
         return v - 0x10000 if v >= 0x8000 else v
 
-    hi, lo = words[0], words[1]
-    if word_order == "little":
-        hi, lo = lo, hi
-    raw = (hi << 16) | lo
+    raw = (words[0] << 16) | words[1]
     if data_type == "int32" and raw >= 0x80000000:
         raw -= 0x100000000
     return raw

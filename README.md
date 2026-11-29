@@ -137,9 +137,8 @@ Then pick the devices you want from the list that's found.
 | Option | Notes |
 | --- | --- |
 | Main polling interval | Seconds between reads of most sensors (default 30). |
-| Live polling interval | Seconds between reads of the live sensor group (default 2). Don't go lower than needed; polling too fast can overload the gateway. |
-| Live sensors | Which sensors belong to the live group. |
-| 32-bit word order | `big` (default). Switch to `little` only if power or voltage values look wrong. |
+| Live polling interval | Seconds between reads of the live sensors (default 2). Polling faster than about once a second doesn't give fresher readings. If other systems also read your gateway, keep the live list short. |
+| Live sensors | Which sensors belong to the live group, picked per device. The screen shows how many live sensors you have and roughly how many gateway reads per second that takes. |
 
 ## Notes
 

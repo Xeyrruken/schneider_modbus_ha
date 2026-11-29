@@ -8,7 +8,6 @@ DOMAIN = "schneider_modbus_ha"
 CONF_HOST = "host"
 CONF_PORT = "port"
 CONF_SCAN_CIDR = "scan_cidr"
-CONF_WORD_ORDER = "word_order"
 CONF_SCAN_INTERVAL = "scan_interval"
 CONF_DEVICE_UID = "device_uid"
 CONF_DEVICES = "devices"
@@ -17,7 +16,6 @@ CONF_DEVICES = "devices"
 DEFAULT_PORT = 503
 DEFAULT_SCAN_INTERVAL = 30  # seconds, main/slow polling group
 DEFAULT_LIVE_INTERVAL = 2   # seconds, live (fast) polling group
-DEFAULT_WORD_ORDER = "big"  # matches a no-swap HA modbus config
 
 CONF_LIVE_INTERVAL = "live_scan_interval"
 CONF_FAST_KEYS = "fast_keys"   # list[str] stored in options; sensors in the live group
@@ -31,8 +29,6 @@ SCAN_LOOKAHEAD = 2
 
 # Common-block register where every device exposes its name (probe target).
 COMMON_NAME_ADDRESS = 0
-
-WORD_ORDER_OPTIONS = ["big", "little"]
 
 # Signature read used to confirm a host is really the Conext gateway during
 # a subnet scan: gateway slave 1, input register 65 (active fault count).
