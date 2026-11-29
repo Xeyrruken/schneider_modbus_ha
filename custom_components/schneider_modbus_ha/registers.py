@@ -288,12 +288,13 @@ SCP_REGS: list[RegTemplate] = [
 
 # --------------------------- Conext SW inverter --------------------------------
 SW_REGS: list[RegTemplate] = [
-    RegTemplate("sw_device_state", "Device State", 65, "uint16", value_map=_DEVICE_STATE_MAP),
-    RegTemplate("sw_inverter_enabled", "Inverter Enabled", 67, "uint16", value_map=_ENABLED_MAP),
-    RegTemplate("sw_charger_enabled", "Charger Enabled", 68, "uint16", value_map=_ENABLED_MAP),
-    RegTemplate("sw_active_faults", "Active Faults", 69, "uint16", value_map=_FLAG_FAULT_MAP),
-    RegTemplate("sw_active_warnings", "Active Warnings", 70, "uint16", value_map=_FLAG_WARN_MAP),
-    RegTemplate("sw_charge_mode_status", "Charge Mode Status", 71, "uint16", value_map=_CHARGE_MODE_MAP),
+    # Status block per Schneider's SW spec 990-6267A (hex addresses 0x0040-0x0046).
+    RegTemplate("sw_device_state", "Device State", 64, "uint16", value_map=_DEVICE_STATE_MAP),
+    RegTemplate("sw_inverter_enabled", "Inverter Enabled", 66, "uint16", value_map=_DISABLED_ENABLED_MAP),
+    RegTemplate("sw_charger_enabled", "Charger Enabled", 67, "uint16", value_map=_DISABLED_ENABLED_MAP),
+    RegTemplate("sw_active_faults", "Active Faults", 68, "uint16", value_map=_FLAG_FAULT_MAP),
+    RegTemplate("sw_active_warnings", "Active Warnings", 69, "uint16", value_map=_FLAG_WARN_MAP),
+    RegTemplate("sw_charge_mode_status", "Charge Mode Status", 70, "uint16", value_map=_CHARGE_MODE_MAP),
     RegTemplate("sw_inverter_status", "Inverter Status", 75, "uint16", value_map=_INVERTER_STATUS_MAP),
     RegTemplate("sw_battery_voltage", "Battery Voltage", 78, "uint32", scale=0.001, precision=3, unit="V", device_class="voltage", state_class="measurement"),
     RegTemplate("sw_battery_current", "Battery Current", 80, "int32", scale=0.001, precision=3, unit="A", device_class="current", state_class="measurement"),
