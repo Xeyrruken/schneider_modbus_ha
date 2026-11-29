@@ -85,7 +85,7 @@ _INVERTER_STATUS_MAP = {
     1039: "AC Coupling",
     1040: "Reverse Ibatt",
 }
-_CHARGER_ENABLED_MAP = {0: "Disabled", 1: "Enabled"}
+_DISABLED_ENABLED_MAP = {0: "Disabled", 1: "Enabled"}
 _CHARGE_MODE_MAP = {0: "Stand alone", 1: "Primary", 2: "Secondary"}
 _PRESENT_MAP = {0: "Inactive", 1: "Active"}
 _CHARGER_STATUS_MAP = {
@@ -231,7 +231,7 @@ GATEWAY_REGS: list[RegTemplate] = [
 
 # --------------------------- XW+ / XW Pro inverter -----------------------------
 XW_REGS: list[RegTemplate] = [
-    RegTemplate("xw_inverter_enabled", "Inverter Enabled", 71, "uint16", value_map=_ENABLED_MAP),
+    RegTemplate("xw_inverter_enabled", "Inverter Enabled", 71, "uint16", value_map=_DISABLED_ENABLED_MAP),
     RegTemplate("xw_active_faults", "Active Faults", 75, "uint16", value_map=_FLAG_FAULT_MAP),
     RegTemplate("xw_active_warnings", "Active Warnings", 76, "uint16", value_map=_FLAG_WARN_MAP),
     RegTemplate("xw_battery_voltage", "Battery Voltage", 80, "uint32", scale=0.001, precision=3, unit="V", device_class="voltage", state_class="measurement"),
@@ -243,7 +243,7 @@ XW_REGS: list[RegTemplate] = [
     RegTemplate("xw_grid_ac_l2_voltage", "Grid AC L2 Voltage", 114, "uint32", scale=0.001, precision=2, unit="V", device_class="voltage", state_class="measurement"),
     RegTemplate("xw_inverter_status", "Inverter Status", 122, "uint16", value_map=_INVERTER_STATUS_MAP, fast=True),
     RegTemplate("xw_load_ac_voltage", "Load AC Voltage", 140, "uint32", scale=0.001, precision=3, unit="V", device_class="voltage", state_class="measurement"),
-    RegTemplate("xw_load_ac_current", "Load AC Current", 150, "uint32", scale=0.001, precision=3, unit="A", device_class="current", state_class="measurement"),
+    RegTemplate("xw_load_ac_current", "Load AC Current", 150, "int32", scale=0.001, precision=3, unit="A", device_class="current", state_class="measurement"),
     RegTemplate("xw_load_ac_frequency", "Load AC Frequency", 152, "uint16", scale=0.01, precision=2, unit="Hz", device_class="frequency", state_class="measurement"),
     RegTemplate("xw_load_ac_power", "Load AC Power", 154, "int32", unit="W", device_class="power", state_class="measurement", fast=True),
     RegTemplate("xw_energy_from_battery_hour", "Energy From Battery This Hour", 208, "uint32", scale=0.001, precision=3, unit="kWh", device_class="energy", state_class="total_increasing", enabled_default=False),
@@ -258,7 +258,7 @@ XW_REGS: list[RegTemplate] = [
 # --------------------------- MPPT 60 charge controller -------------------------
 MPPT_REGS: list[RegTemplate] = [
     RegTemplate("mppt_device_state", "Device State", 64, "uint16", value_map=_DEVICE_STATE_MAP),
-    RegTemplate("mppt_charger_enabled_status", "Charger Enabled Status", 65, "uint16", value_map=_CHARGER_ENABLED_MAP),
+    RegTemplate("mppt_charger_enabled_status", "Charger Enabled Status", 65, "uint16", value_map=_DISABLED_ENABLED_MAP),
     RegTemplate("mppt_charge_mode_status", "Charge Mode Status", 67, "uint16", value_map=_CHARGE_MODE_MAP),
     RegTemplate("mppt_active_faults", "Active Faults", 68, "uint16", value_map=_FLAG_FAULT_MAP),
     RegTemplate("mppt_active_warnings", "Active Warnings", 69, "uint16", value_map=_FLAG_WARN_MAP),
