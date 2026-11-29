@@ -27,6 +27,7 @@ from .coordinator import SchneiderConnection, SchneiderCoordinator
 from .devices import (
     GATEWAY_INSTANCE,
     LEGACY_DEVICES,
+    REMOVED_KEYS,
     RegSensor,
     battery_bank,
     build_sensors,
@@ -70,6 +71,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     # Only create sensors for the battery banks the gateway actually reports.
     # Detection runs on every start, so a newly added bank appears after a
     # restart, and entities of a bank that is gone are removed.
+    banks: set[int] = set()
     if gw is not None:
         try:
             banks = await connection.detect_battery_banks(gw.slave)
@@ -82,7 +84,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             s for s in all_sensors
             if (bank := battery_bank(s.key)) is None or bank in banks
         ]
-        _remove_stale_bank_entities(hass, entry, device_uid, all_sensors)
+    _remove_stale_entities(hass, entry, device_uid, all_sensors)
 
     # Show each device's real model (e.g. XW Pro vs XW+) from the part number
     # it reports, instead of the generic per-type label. The gateway has none.
@@ -148,6 +150,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         "connection": connection,
         "coordinators": coordinators,
         "gateway_device_id": gateway_device_id,
+        # For the diagnostics download.
+        "battery_banks": sorted(banks),
+        "part_numbers": parts,
     }
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
@@ -166,23 +171,25 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     return unloaded
 
 
-def _remove_stale_bank_entities(
+def _remove_stale_entities(
     hass: HomeAssistant,
     entry: ConfigEntry,
     device_uid: str,
     sensors: list[RegSensor],
 ) -> None:
-    """Drop registry entries for battery-bank sensors that are no longer made."""
+    """Drop registry entries for sensors that are no longer made.
+
+    Covers battery banks that are gone and sensors removed in a later version.
+    """
     registry = er.async_get(hass)
     current = {f"{device_uid}_{s.key}" for s in sensors}
     prefix = f"{device_uid}_"
     for entity in er.async_entries_for_config_entry(registry, entry.entry_id):
         unique_id = entity.unique_id
-        if (
-            unique_id not in current
-            and unique_id.startswith(prefix)
-            and battery_bank(unique_id[len(prefix):]) is not None
-        ):
+        if unique_id in current or not unique_id.startswith(prefix):
+            continue
+        key = unique_id[len(prefix):]
+        if battery_bank(key) is not None or key in REMOVED_KEYS:
             registry.async_remove(entity.entity_id)
 
 

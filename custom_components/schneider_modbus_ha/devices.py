@@ -82,6 +82,28 @@ BATTERY_BANK_STRIDE = 14
 _BATTERY_BANK_KEY = re.compile(r"^gw_batt_bank(\d)_")
 
 
+# Sensors dropped in a later version; their leftover entities are removed.
+# gw_mppt_battery_power (148) turned out to be an energy counter in joules,
+# not power; each MPPT's DC Output Power replaces it.
+REMOVED_KEYS = {"gw_mppt_battery_power"}
+
+
+REDACTED = "**REDACTED**"
+
+
+def redact_serials(text: str, serials: list[str]) -> str:
+    """Blank out device serials inside free text.
+
+    Device names can carry a serial (the gateway's default name is
+    "cb-<serial>"), so names must be scrubbed before they reach logs or the
+    diagnostics download.
+    """
+    for serial in serials:
+        if serial:
+            text = text.replace(serial, REDACTED)
+    return text
+
+
 def battery_bank(key: str) -> int | None:
     """Return the battery bank a gateway sensor key belongs to, if any."""
     match = _BATTERY_BANK_KEY.match(key)

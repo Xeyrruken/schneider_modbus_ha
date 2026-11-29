@@ -25,7 +25,7 @@ from .const import (
     SIGNATURE_SLAVE,
 )
 from .decode import decode_string
-from .devices import DEVICE_TYPES, DeviceType, StrSpec
+from .devices import DEVICE_TYPES, DeviceType, StrSpec, redact_serials
 
 if False:  # typing only, avoids importing at runtime
     from modbus_connection import ModbusUnit
@@ -150,8 +150,9 @@ async def _scan_range(
             name = await _read_string(unit, dtype.name_spec)
             serial = await _read_string(unit, dtype.serial_spec) if name else ""
         if name:
-            _LOGGER.debug("Found %s at slave %d: name=%r serial=%r",
-                          dtype.key, slave, name, serial)
+            # Never log the serial; the name can contain it too.
+            _LOGGER.debug("Found %s at slave %d: name=%r",
+                          dtype.key, slave, redact_serials(name, [serial]))
             found.append(
                 {"type": dtype.key, "slave": slave, "name": name, "serial": serial}
             )

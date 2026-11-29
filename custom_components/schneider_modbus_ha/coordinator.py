@@ -35,7 +35,7 @@ from .const import (
     MAX_BLOCK_GAP,
     MAX_BLOCK_REGISTERS,
 )
-from .decode import decode, decode_string
+from .decode import decode, decode_string, not_available
 from .devices import (
     BATTERY_BANK_STRIDE,
     BATTERY_BANK_VOLTAGE_BASE,
@@ -314,6 +314,11 @@ class SchneiderCoordinator(DataUpdateCoordinator[dict[str, object]]):
 
             if reg.value_map is not None:
                 data[reg.key] = reg.value_map.get(int(value), "N/A")
+                continue
+
+            # Kelvin-based temperatures carry a -273 offset.
+            if not_available(value, reg.data_type, kelvin=reg.offset == -273):
+                data[reg.key] = None  # shown as unavailable
                 continue
 
             num = value * reg.scale + reg.offset
