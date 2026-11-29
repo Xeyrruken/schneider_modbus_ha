@@ -98,8 +98,20 @@ body:
     id: other-devices
     attributes:
       label: Device models, slave IDs and gateway firmware
-      description: Optional, but very helpful for wrong values. Slave IDs are shown when you reconfigure the integration.
+      description: Optional, and not needed if you attach the diagnostics file below. Slave IDs are shown when you reconfigure the integration.
       placeholder: e.g. XW Pro 6848 (slave 10), 2× MPPT 60 150 (slaves 30, 31), gateway firmware 1.21
+
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Diagnostics file
+      description: |
+        This helps the most. Open Settings → Devices & services →
+        Schneider Conext / Insight Home, click **⋮** on the entry and choose
+        **Download diagnostics**, then drag the downloaded `.json` file into
+        this box. Your IP address, device serials and MAC address are removed
+        from the file automatically. Needs v0.1.1 or newer.
+      placeholder: Drag the diagnostics .json file here
 
   - type: textarea
     id: logs
