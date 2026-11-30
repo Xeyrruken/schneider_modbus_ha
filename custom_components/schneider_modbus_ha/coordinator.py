@@ -17,6 +17,7 @@ fast and the main group polled slowly.
 from __future__ import annotations
 
 import logging
+from dataclasses import replace
 from datetime import timedelta
 from typing import TYPE_CHECKING
 
@@ -34,6 +35,7 @@ from .const import (
     MAX_BLOCK_REGISTERS,
 )
 from .decode import decode, decode_string, not_available
+from .faults import ACTIVE_CODES_SUFFIX, active_codes, codes_state
 from .devices import (
     BATTERY_BANK_STRIDE,
     BATTERY_BANK_VOLTAGE_BASE,
@@ -291,7 +293,14 @@ class SchneiderCoordinator(DataUpdateCoordinator[dict[str, object]]):
         active: list[RegSensor] = list(self.async_contexts())
         if not active:
             return {}
-        cache = await self._conn.read_blocks(_plan_blocks(active))
+        # A fault/warning code sensor spans several bitmap registers, which
+        # need not be adjacent: plan one read per bitmap register.
+        reads = [
+            replace(reg, address=address)
+            for reg in active
+            for address in ([a for a, _ in reg.bitmaps] if reg.bitmaps else [reg.address])
+        ]
+        cache = await self._conn.read_blocks(_plan_blocks(reads))
         return self._decode(active, cache)
 
     def _decode(
@@ -302,6 +311,15 @@ class SchneiderCoordinator(DataUpdateCoordinator[dict[str, object]]):
         data: dict[str, object] = {}
         for reg in sensors:
             reg_map = cache.get((reg.slave, reg.input_type), {})
+            if reg.bitmaps:
+                bitmap_words = [reg_map.get(address) for address, _ in reg.bitmaps]
+                if any(w is None for w in bitmap_words):
+                    data[reg.key] = None
+                    continue
+                codes = active_codes(reg.bitmaps, bitmap_words)
+                data[reg.key] = codes_state(codes)
+                data[reg.key + ACTIVE_CODES_SUFFIX] = codes
+                continue
             words = [reg_map.get(reg.address + i) for i in range(reg.count)]
             if any(w is None for w in words):
                 data[reg.key] = None

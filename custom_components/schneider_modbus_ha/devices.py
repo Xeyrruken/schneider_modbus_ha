@@ -143,6 +143,7 @@ class RegSensor:
     enabled_default: bool
     fast: bool          # True → belongs to the live (fast) polling group
     device_model_id: str | None = None  # part number read from the device
+    bitmaps: tuple | None = None  # fault/warning bitmaps, see faults.py
 
     @property
     def count(self) -> int:
@@ -213,6 +214,7 @@ def build_sensors(detected: list[dict]) -> list[RegSensor]:
                         to_fahrenheit=tmpl.to_fahrenheit,
                         enabled_default=tmpl.enabled_default,
                         fast=tmpl.fast,
+                        bitmaps=tmpl.bitmaps,
                     )
                 )
     return sensors

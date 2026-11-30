@@ -22,11 +22,25 @@ Fields:
     state_class    HA SensorStateClass value
     value_map      dict[int, str] -> render as an enum/text sensor
     to_fahrenheit  bool -> convert a Celsius result to Fahrenheit
+    bitmaps        fault/warning bitmap registers (see faults.py) -> render the
+                   active codes as text; address is the first bitmap register
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass
+
+from .faults import (
+    MPPT_FAULTS,
+    MPPT_WARNINGS,
+    SCP_FAULTS,
+    SCP_WARNINGS,
+    SW_FAULTS,
+    SW_WARNINGS,
+    XW_FAULTS,
+    XW_WARNINGS,
+    Bitmap,
+)
 
 
 @dataclass(frozen=True)
@@ -46,10 +60,16 @@ class RegTemplate:
     to_fahrenheit: bool = False
     enabled_default: bool = True
     fast: bool = False   # True → polled in the fast (live) coordinator group
+    bitmaps: tuple[Bitmap, ...] | None = None
 
     @property
     def count(self) -> int:
         return 2 if self.data_type in ("uint32", "int32") else 1
+
+
+def _codes(key: str, name: str, bitmaps: tuple[Bitmap, ...]) -> RegTemplate:
+    """A text sensor listing the active fault or warning codes."""
+    return RegTemplate(key, name, bitmaps[0][0], bitmaps=bitmaps)
 
 
 # --- Enum maps (replace the old template-sensor YAML) -----------------------
@@ -231,6 +251,8 @@ GATEWAY_REGS: list[RegTemplate] = [
 
 # --------------------------- XW+ / XW Pro inverter -----------------------------
 XW_REGS: list[RegTemplate] = [
+    _codes("xw_fault_codes", "Active Fault Codes", XW_FAULTS),
+    _codes("xw_warning_codes", "Active Warning Codes", XW_WARNINGS),
     RegTemplate("xw_inverter_enabled", "Inverter Enabled", 71, "uint16", value_map=_DISABLED_ENABLED_MAP),
     RegTemplate("xw_active_faults", "Active Faults", 75, "uint16", value_map=_FLAG_FAULT_MAP),
     RegTemplate("xw_active_warnings", "Active Warnings", 76, "uint16", value_map=_FLAG_WARN_MAP),
@@ -262,6 +284,8 @@ MPPT_REGS: list[RegTemplate] = [
     RegTemplate("mppt_charge_mode_status", "Charge Mode Status", 67, "uint16", value_map=_CHARGE_MODE_MAP),
     RegTemplate("mppt_active_faults", "Active Faults", 68, "uint16", value_map=_FLAG_FAULT_MAP),
     RegTemplate("mppt_active_warnings", "Active Warnings", 69, "uint16", value_map=_FLAG_WARN_MAP),
+    _codes("mppt_fault_codes", "Active Fault Codes", MPPT_FAULTS),
+    _codes("mppt_warning_codes", "Active Warning Codes", MPPT_WARNINGS),
     RegTemplate("mppt_pv_voltage", "PV Voltage", 76, "uint32", scale=0.001, precision=3, unit="V", device_class="voltage", state_class="measurement"),
     RegTemplate("mppt_pv_current", "PV Current", 78, "uint32", scale=0.001, precision=3, unit="A", device_class="current", state_class="measurement"),
     RegTemplate("mppt_pv_power", "PV Power", 80, "uint32", precision=0, unit="W", device_class="power", state_class="measurement", fast=True),
@@ -283,6 +307,8 @@ SCP_REGS: list[RegTemplate] = [
     RegTemplate("scp_device_present", "Device Present", 65, "uint16", value_map=_PRESENT_MAP),
     RegTemplate("scp_active_faults", "Active Faults", 66, "uint16", value_map=_FLAG_FAULT_MAP),
     RegTemplate("scp_active_warnings", "Active Warnings", 67, "uint16", value_map=_FLAG_WARN_MAP),
+    _codes("scp_fault_codes", "Active Fault Codes", SCP_FAULTS),
+    _codes("scp_warning_codes", "Active Warning Codes", SCP_WARNINGS),
     RegTemplate("scp_operating_mode", "Operating Mode", 73, "uint16", input_type="holding", value_map=_ENABLED_MAP),
 ]
 
@@ -295,6 +321,8 @@ SW_REGS: list[RegTemplate] = [
     RegTemplate("sw_active_faults", "Active Faults", 68, "uint16", value_map=_FLAG_FAULT_MAP),
     RegTemplate("sw_active_warnings", "Active Warnings", 69, "uint16", value_map=_FLAG_WARN_MAP),
     RegTemplate("sw_charge_mode_status", "Charge Mode Status", 70, "uint16", value_map=_CHARGE_MODE_MAP),
+    _codes("sw_fault_codes", "Active Fault Codes", SW_FAULTS),
+    _codes("sw_warning_codes", "Active Warning Codes", SW_WARNINGS),
     RegTemplate("sw_inverter_status", "Inverter Status", 75, "uint16", value_map=_INVERTER_STATUS_MAP),
     RegTemplate("sw_battery_voltage", "Battery Voltage", 78, "uint32", scale=0.001, precision=3, unit="V", device_class="voltage", state_class="measurement"),
     RegTemplate("sw_battery_current", "Battery Current", 80, "int32", scale=0.001, precision=3, unit="A", device_class="current", state_class="measurement"),

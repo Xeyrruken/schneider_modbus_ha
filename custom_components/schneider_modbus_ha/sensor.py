@@ -17,6 +17,7 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from .const import CONF_DEVICE_UID, DOMAIN
 from .coordinator import SchneiderCoordinator
 from .devices import GATEWAY_INSTANCE, RegSensor
+from .faults import ACTIVE_CODES_SUFFIX
 
 # Counts that are really diagnostics, mirroring the original
 # entity_category: diagnostic YAML.
@@ -64,7 +65,13 @@ class SchneiderSensor(CoordinatorEntity[SchneiderCoordinator], SensorEntity):
         self._attr_name = reg.name
         self._attr_entity_registry_enabled_default = reg.enabled_default
 
-        if reg.value_map is not None:
+        if reg.bitmaps:
+            # Text sensor: "None", one code in full, or a list of codes.
+            self._attr_entity_category = EntityCategory.DIAGNOSTIC
+            self._attr_icon = (
+                "mdi:alert-circle-outline" if "fault" in reg.key else "mdi:alert-outline"
+            )
+        elif reg.value_map is not None:
             self._attr_device_class = SensorDeviceClass.ENUM
             self._attr_options = sorted(set(reg.value_map.values()) | {"N/A"})
             self._attr_entity_category = EntityCategory.DIAGNOSTIC
@@ -103,6 +110,14 @@ class SchneiderSensor(CoordinatorEntity[SchneiderCoordinator], SensorEntity):
         if self.coordinator.data is None:
             return None
         return self.coordinator.data.get(self._reg.key)
+
+    @property
+    def extra_state_attributes(self) -> dict[str, object] | None:
+        """For code sensors: every active code with its description."""
+        if not self._reg.bitmaps or self.coordinator.data is None:
+            return None
+        codes = self.coordinator.data.get(self._reg.key + ACTIVE_CODES_SUFFIX)
+        return None if codes is None else {"active": codes}
 
     @property
     def available(self) -> bool:
